@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f6f8">
+  <title>VoxBridge — Assistente de conversa</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f5f6f8;
+      color: #1d2939;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+      --muted: #667085;
+      --line: #dfe3e8;
+      --panel: #ffffff;
+      --accent: #315d85;
+      --accent-hover: #274c70;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      background: #f5f6f8;
+    }
+
+    button, select { font: inherit; }
+    button { cursor: pointer; }
+
+    .shell { width: min(1080px, calc(100% - 40px)); margin: 0 auto; padding: 24px 0 36px; }
+    header { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
+    .brand { display: flex; align-items: center; }
+    .brand-logo { display: block; width: 148px; height: auto; }
+    .privacy { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
+    .privacy-dot { width: 7px; height: 7px; border-radius: 50%; background: #43856b; }
+
+    .intro { max-width: 720px; margin: 30px 0 24px; }
+    .eyebrow { margin: 0 0 8px; color: var(--accent); font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+    h1 { margin: 0; font-size: clamp(28px, 4vw, 36px); line-height: 1.2; letter-spacing: -.025em; }
+    .intro-copy { max-width: 680px; margin: 10px 0 0; color: var(--muted); font-size: 14px; line-height: 1.6; }
+
+    .setup { display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 12px; margin-bottom: 16px; }
+    .field, .panel, .notice { border: 1px solid var(--line); border-radius: 9px; background: var(--panel); }
+    .field { padding: 14px 15px; }
+    .field label { display: block; margin-bottom: 8px; color: #475467; font-size: 12px; font-weight: 600; }
+    .field select { width: 100%; padding: 9px 10px; border: 1px solid #cfd5dc; border-radius: 6px; color: #1d2939; background: #fff; outline: none; }
+    .field select:focus-visible, button:focus-visible { outline: 2px solid #6c91b3; outline-offset: 2px; }
+    .field-note { margin: 8px 0 0; color: var(--muted); font-size: 11px; line-height: 1.45; }
+
+    .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 14px; }
+    .controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .mic-button { display: inline-flex; min-height: 42px; align-items: center; gap: 9px; padding: 0 15px; border: 1px solid var(--accent); border-radius: 6px; color: #fff; background: var(--accent); font-size: 13px; font-weight: 600; }
+    .mic-button:hover { border-color: var(--accent-hover); background: var(--accent-hover); }
+    .mic-button[aria-pressed="true"] { border-color: #a53d3d; background: #a53d3d; }
+    .status { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
+    .status-indicator { width: 7px; height: 7px; border-radius: 50%; background: #98a2b3; }
+    .status[data-state="listening"] .status-indicator { background: #b54747; }
+    .status[data-state="error"] { color: #b42318; }
+
+    .results { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .panel { min-height: 170px; padding: 16px 17px; }
+    .panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+    .panel-title { font-size: 13px; font-weight: 650; }
+    .language-tag { padding: 4px 7px; border: 1px solid var(--line); border-radius: 5px; color: var(--muted); font-size: 10px; }
+    .result-text { margin: 0; color: #344054; font-size: 14px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .placeholder { color: #98a2b3; }
+    .answer-panel { grid-column: 1 / -1; min-height: 150px; }
+    .answer-content { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
+    .answer-content .result-text { max-width: 800px; }
+    .speak-button { flex: 0 0 auto; padding: 7px 10px; border: 1px solid #cfd5dc; border-radius: 6px; color: #344054; background: #fff; font-size: 12px; }
+    .speak-button:hover { background: #f2f4f7; }
+    .answer-tabs { display: flex; gap: 4px; margin: -2px 0 14px; border-bottom: 1px solid var(--line); }
+    .answer-tab { padding: 8px 10px; border: 0; border-bottom: 2px solid transparent; color: var(--muted); background: transparent; font-size: 12px; }
+    .answer-tab[aria-selected="true"] { border-bottom-color: var(--accent); color: #1d2939; }
+    .response-block + .response-block { margin-top: 14px; padding-top: 14px; border-top: 1px solid #eaecf0; }
+    .response-label { margin: 0 0 6px; color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+    .word-list { display: flex; flex-wrap: wrap; gap: 7px; margin: 12px 0; }
+    .word-button { padding: 6px 9px; border: 1px solid #cfd5dc; border-radius: 6px; color: #344054; background: #fff; font-size: 12px; }
+    .word-button:hover { border-color: var(--accent); }
+    .pronunciation-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .pronunciation-note { margin: 10px 0 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
+    .hint { margin: 14px 0 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
+    .notice { margin-top: 14px; padding: 12px 14px; color: #475467; font-size: 11px; line-height: 1.55; }
+    .notice strong { color: #344054; }
+    [hidden] { display: none !important; }
+    footer { display: flex; justify-content: space-between; gap: 16px; margin-top: 22px; color: #667085; font-size: 10px; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
+    @media (max-width: 760px) {
+      .setup { grid-template-columns: 1fr 1fr; }
+      .mode-field { grid-column: 1 / -1; }
+    }
+
+    @media (max-width: 600px) {
+      .shell { width: min(100% - 28px, 520px); padding-top: 16px; }
+      .setup, .results { grid-template-columns: 1fr; }
+      .mode-field, .answer-panel { grid-column: auto; }
+      .answer-panel { grid-column: auto; }
+      .toolbar { align-items: flex-start; flex-direction: column; }
+      .controls { width: 100%; }
+      footer { flex-direction: column; }
+      .privacy { max-width: 145px; text-align: right; line-height: 1.4; }
+      .answer-content { flex-direction: column; gap: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <div class="brand"><img class="brand-logo" src="/assets/Logo.png" alt="VoxBridge"></div>
+      <div class="privacy"><span class="privacy-dot" aria-hidden="true"></span> Ferramenta de apoio à conversa</div>
+    </header>
+
+    <section class="intro" aria-labelledby="page-title">
+      <p class="eyebrow">Voz, tradução e apoio</p>
+      <h1>Acompanhe a conversa com clareza</h1>
+      <p class="intro-copy">Veja a fala reconhecida e a tradução em tempo real. Quando quiser, consulte uma sugestão de resposta e adapte-a às suas palavras.</p>
+    </section>
+
+    <section class="setup" aria-label="Idiomas da conversa">
+      <div class="field">
+        <label for="speaker-language">Idioma do entrevistador</label>
+        <select id="speaker-language">
+          <option value="en-US" selected>Inglês (EUA)</option>
+          <option value="en-GB">Inglês (Reino Unido)</option>
+          <option value="pt-BR">Português (Brasil)</option>
+          <option value="es-ES">Espanhol</option>
+          <option value="fr-FR">Francês</option>
+          <option value="de-DE">Alemão</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="listener-language">Seu idioma</label>
+        <select id="listener-language">
+          <option value="pt-BR" selected>Português (Brasil)</option>
+          <option value="en-US">Inglês (EUA)</option>
+          <option value="es-ES">Espanhol</option>
+          <option value="fr-FR">Francês</option>
+          <option value="de-DE">Alemão</option>
+        </select>
+      </div>
+      <div class="field mode-field">
+        <label for="translation-mode">Modo de funcionamento</label>
+        <select id="translation-mode">
+          <option value="online" selected>Online gratuito · MyMemory</option>
+          <option value="offline">Offline · processamento local</option>
+        </select>
+        <p class="field-note" id="mode-note">Online: exige internet; limite anônimo de 5.000 caracteres por dia. O texto enviado pode ser retido pelo serviço. Offline: baixe os modelos uma vez em setup_offline.ps1; depois, voz e tradução funcionam sem internet em inglês e português.</p>
+      </div>
+    </section>
+
+    <div class="toolbar">
+      <div class="controls">
+        <button class="mic-button" id="mic-button" type="button" aria-pressed="false">
+          <span aria-hidden="true">●</span><span id="button-label">Iniciar conversa</span>
+        </button>
+      </div>
+      <div class="status" id="status" data-state="idle" role="status" aria-live="polite">
+        <span class="status-indicator" aria-hidden="true"></span><span id="status-text">Pronto quando você estiver</span>
+      </div>
+    </div>
+    <aside class="notice" id="troubleshooting" role="alert" hidden></aside>
+
+    <section class="results" aria-label="Conteúdo reconhecido e sugestões">
+      <article class="panel">
+        <div class="panel-heading">
+          <div class="panel-title">O que foi dito</div>
+          <span class="language-tag" id="source-tag">Inglês (EUA)</span>
+        </div>
+        <p class="result-text placeholder" id="transcript">A fala reconhecida aparecerá aqui.</p>
+      </article>
+      <article class="panel">
+        <div class="panel-heading">
+          <div class="panel-title">Tradução</div>
+          <span class="language-tag" id="target-tag">Português (Brasil)</span>
+        </div>
+        <p class="result-text placeholder" id="translation">A tradução aparecerá aqui assim que a fala for reconhecida.</p>
+      </article>
+      <article class="panel answer-panel">
+        <div class="panel-heading">
+          <div class="panel-title">Sugestão de resposta</div>
+          <span class="language-tag" id="answer-tag">PT · EN</span>
+        </div>
+        <div class="answer-tabs" role="tablist" aria-label="Resposta e pronúncia">
+          <button class="answer-tab" id="response-tab" type="button" role="tab" aria-selected="true" aria-controls="response-panel">Resposta</button>
+          <button class="answer-tab" id="pronunciation-tab" type="button" role="tab" aria-selected="false" aria-controls="pronunciation-panel" tabindex="-1">Pronúncia</button>
+        </div>
+        <section id="response-panel" role="tabpanel" aria-labelledby="response-tab">
+          <div class="response-block">
+            <p class="response-label">Português · para entender</p>
+            <p class="result-text placeholder" id="answer-portuguese">A sugestão aparecerá aqui em português e inglês.</p>
+          </div>
+          <div class="response-block">
+            <p class="response-label">English · para responder</p>
+            <div class="answer-content">
+              <p class="result-text placeholder" id="answer-english">The suggested answer will appear here in Portuguese and English.</p>
+              <button class="speak-button" id="speak-answer" type="button" hidden>Ouvir em inglês</button>
+            </div>
+          </div>
+        </section>
+        <section id="pronunciation-panel" role="tabpanel" aria-labelledby="pronunciation-tab" hidden>
+          <p class="result-text">Toque em uma palavra para ouvir a pronúncia no idioma do entrevistador.</p>
+          <div class="word-list" id="pronunciation-words"><span class="placeholder">As palavras reconhecidas aparecerão aqui.</span></div>
+          <div class="pronunciation-actions">
+            <button class="speak-button" id="speak-phrase" type="button" disabled>Ouvir frase devagar</button>
+            <span class="language-tag" id="pronunciation-language">Inglês (EUA)</span>
+          </div>
+          <p class="pronunciation-note">A pronúncia usa a voz instalada no navegador; sotaque e disponibilidade podem variar. Selecione uma palavra para ouvi-la isoladamente.</p>
+        </section>
+        <p class="hint">A sugestão é gerada localmente por IA e serve como ponto de partida, não como resposta verificada. Confirme se representa sua experiência e seu conhecimento.</p>
+      </article>
+    </section>
+
+    <aside class="notice">
+      <strong>Privacidade:</strong> as sugestões de IA são processadas pelo Ollama no próprio computador. No modo offline, o áudio e a fala também são processados localmente. No modo online, o navegador pode enviar áudio ao serviço de reconhecimento de voz, e os trechos reconhecidos são enviados ao MyMemory; a política do serviço informa que pode armazenar segmentos por longo prazo e usar provedores externos. Use somente com autorização dos participantes e confira as regras da reunião.
+    </aside>
+    <footer><span>VoxBridge</span><span>O áudio não é gravado por este aplicativo.</span></footer>
+  </main>
+
+  <script>
+    const languages = {
+      "en-US": { name: "Inglês (EUA)" },
+      "en-GB": { name: "Inglês (Reino Unido)" },
+      "pt-BR": { name: "Português (Brasil)" },
+      "es-ES": { name: "Espanhol" },
+      "fr-FR": { name: "Francês" },
+      "de-DE": { name: "Alemão" }
+    };
+
+    const micButton = document.querySelector("#mic-button");
+    const buttonLabel = document.querySelector("#button-label");
+    const status = document.querySelector("#status");
+    const statusText = document.querySelector("#status-text");
+    const speakerLanguage = document.querySelector("#speaker-language");
+    const listenerLanguage = document.querySelector("#listener-language");
+    const translationMode = document.querySelector("#translation-mode");
+    const modeNote = document.querySelector("#mode-note");
+    const transcriptElement = document.querySelector("#transcript");
+    const translationElement = document.querySelector("#translation");
+    const answerPortuguese = document.querySelector("#answer-portuguese");
+    const answerEnglish = document.querySelector("#answer-english");
+    const speakAnswerButton = document.querySelector("#speak-answer");
+    const speakPhraseButton = document.querySelector("#speak-phrase");
+    const pronunciationWords = document.querySelector("#pronunciation-words");
+    const responseTab = document.querySelector("#response-tab");
+    const pronunciationTab = document.querySelector("#pronunciation-tab");
+    const responsePanel = document.querySelector("#response-panel");
+    const pronunciationPanel = document.querySelector("#pronunciation-panel");
+    const troubleshooting = document.querySelector("#troubleshooting");
+    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition;
+    let listening = false;
+    let starting = false;
+    let activeMode = "";
+    let finalTranscript = "";
+    let partialTranscript = "";
+    let translatedTranscript = "";
+    let lastRecognizedFinal = "";
+    let translationQueue = Promise.resolve();
+    let translationRequest = 0;
+    let localStream;
+    let localAudioContext;
+    let localAudioSource;
+    let localAudioProcessor;
+    let localSilentGain;
+    let localSessionId = "";
+    let localPcmPending = [];
+    let localAudioQueue = Promise.resolve();
+    let suggestionRequest = 0;
+
+    function setStatus(message, state) {
+      statusText.textContent = message;
+      status.dataset.state = state || "idle";
+    }
+
+    function setText(element, text, isPlaceholder) {
+      element.textContent = text;
+      element.classList.toggle("placeholder", Boolean(isPlaceholder));
+    }
+
+    function showLocalServerLink(message) {
+      troubleshooting.textContent = message;
+      const link = document.createElement("a");
+      link.href = "http://127.0.0.1:8000/";
+      link.textContent = "http://127.0.0.1:8000";
+      troubleshooting.append(" ", link);
+      troubleshooting.hidden = false;
+    }
+
+    function setAnswerMessage(message) {
+      setText(answerPortuguese, message, false);
+      setText(answerEnglish, message, false);
+      speakAnswerButton.hidden = true;
+    }
+
+    async function checkSuggestionService() {
+      if (window.location.protocol === "file:") return;
+      try {
+        const response = await fetch("/api/status");
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Não foi possível verificar o serviço de IA.");
+        if (!result.ollamaReady) {
+          troubleshooting.textContent = result.ollamaMessage || "O Ollama local não está pronto.";
+          troubleshooting.hidden = false;
+        }
+      } catch (error) {
+        troubleshooting.textContent = "Não foi possível verificar o Ollama local: " + error.message;
+        troubleshooting.hidden = false;
+      }
+    }
+
+    function selectAnswerTab(tab) {
+      const showResponse = tab === responseTab;
+      responseTab.setAttribute("aria-selected", String(showResponse));
+      responseTab.tabIndex = showResponse ? 0 : -1;
+      pronunciationTab.setAttribute("aria-selected", String(!showResponse));
+      pronunciationTab.tabIndex = showResponse ? -1 : 0;
+      responsePanel.hidden = !showResponse;
+      pronunciationPanel.hidden = showResponse;
+      tab.focus();
+    }
+
+    function speakText(text, language, rate) {
+      if (!("speechSynthesis" in window)) {
+        setStatus("Leitura em voz alta não é suportada neste navegador.", "error");
+        return;
+      }
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = language;
+      utterance.rate = rate;
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(utterance);
+    }
+
+    function renderPronunciationWords(text) {
+      const words = text.match(/[A-Za-zÀ-ÖØ-öø-ÿ]+(?:['’][A-Za-zÀ-ÖØ-öø-ÿ]+)*/g) || [];
+      pronunciationWords.replaceChildren();
+      for (const word of new Set(words)) {
+        const button = document.createElement("button");
+        button.className = "word-button";
+        button.type = "button";
+        button.textContent = word;
+        button.setAttribute("aria-label", "Ouvir pronúncia de " + word);
+        button.addEventListener("click", () => speakText(word, speakerLanguage.value, 0.8));
+        pronunciationWords.append(button);
+      }
+      if (words.length === 0) {
+        const empty = document.createElement("span");
+        empty.className = "placeholder";
+        empty.textContent = "As palavras reconhecidas aparecerão aqui.";
+        pronunciationWords.append(empty);
+      }
+      speakPhraseButton.disabled = !text.trim();
+    }
+
+    function updateLanguageLabels() {
+      document.querySelector("#source-tag").textContent = languages[speakerLanguage.value].name;
+      document.querySelector("#target-tag").textContent = languages[listenerLanguage.value].name;
+      document.querySelector("#answer-tag").textContent = "Português + inglês";
+      document.querySelector("#pronunciation-language").textContent = languages[speakerLanguage.value].name;
+    }
+
+    function updateModeNote() {
+      modeNote.textContent = translationMode.value === "offline"
+        ? "Offline: áudio, reconhecimento e tradução rodam no computador. É necessário baixar os modelos uma vez com setup_offline.ps1; o modo offline incluído suporta inglês e português."
+        : "Online: exige internet; MyMemory oferece até 5.000 caracteres por dia sem cadastro e 500 bytes por trecho. O texto enviado pode ser retido pelo serviço.";
+    }
+
+    function splitOnlineText(text) {
+      const maxBytes = 480;
+      const encoder = new TextEncoder();
+      const chunks = [];
+      let current = "";
+      const words = text.match(/\S+\s*/gu) || [text];
+      for (const word of words) {
+        if (encoder.encode(word).length > maxBytes) {
+          for (const character of word) {
+            if (current && encoder.encode(current + character).length > maxBytes) {
+              chunks.push(current.trim());
+              current = "";
+            }
+            current += character;
+          }
+        } else if (current && encoder.encode(current + word).length > maxBytes) {
+          chunks.push(current.trim());
+          current = word;
+        } else {
+          current += word;
+        }
+      }
+      if (current.trim()) chunks.push(current.trim());
+      return chunks;
+    }
+
+    function queueTranslation(text) {
+      const requestId = translationRequest;
+      translationQueue = translationQueue.then(() => translate(text, requestId));
+    }
+
+    async function translate(text, requestId) {
+      if (requestId !== translationRequest) return;
+      const source = speakerLanguage.value.slice(0, 2);
+      const target = listenerLanguage.value.slice(0, 2);
+      const mode = translationMode.value;
+      const chunks = mode === "online" ? splitOnlineText(text) : [text];
+
+      try {
+        if (!translatedTranscript) setText(translationElement, "Traduzindo…", true);
+        for (const chunk of chunks) {
+          if (requestId !== translationRequest) return;
+          if (source === target) {
+            translatedTranscript += (translatedTranscript ? " " : "") + chunk;
+            setText(translationElement, translatedTranscript, false);
+            continue;
+          }
+
+          const response = await fetch("/api/translate", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text: chunk, source, target, mode })
+          });
+          const result = await response.json();
+          if (!response.ok) throw new Error(result.error || "A tradução falhou.");
+          if (requestId !== translationRequest) return;
+          translatedTranscript += (translatedTranscript ? " " : "") + result.translation;
+          setText(translationElement, translatedTranscript, false);
+        }
+      } catch (error) {
+        if (requestId !== translationRequest) return;
+        const message = error.message.includes("Failed to fetch")
+          ? window.location.protocol === "file:"
+            ? "O VoxBridge foi aberto como arquivo local. Use o link para abrir a versão conectada ao servidor."
+            : "Não foi possível conectar ao servidor local. Inicie server.py e abra o VoxBridge em http://127.0.0.1:8000."
+          : error.message;
+        if (error.message.includes("Failed to fetch") && window.location.protocol === "file:") {
+          showLocalServerLink("Esta página foi aberta como arquivo. Abra pelo servidor local:");
+        }
+        if (!translatedTranscript) setText(translationElement, "Não foi possível traduzir: " + message, false);
+        setStatus("Falha na tradução: " + message, "error");
+      }
+    }
+
+    async function suggestAnswer(text) {
+      const requestId = ++suggestionRequest;
+      setAnswerMessage("Gerando sugestão com IA local…");
+      setStatus("Gerando sugestão com IA local…", "idle");
+      try {
+        const response = await fetch("/api/suggest", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text, language: speakerLanguage.value.slice(0, 2) })
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Não foi possível gerar a sugestão.");
+        if (requestId !== suggestionRequest) return;
+        setText(answerPortuguese, result.portuguese, false);
+        setText(answerEnglish, result.english, false);
+        speakAnswerButton.hidden = false;
+        if (listening) {
+          setStatus(activeMode === "offline" ? "Ouvindo no dispositivo (offline)" : "Ouvindo… (online)", "listening");
+        } else {
+          setStatus("Sugestão gerada com IA local.", "idle");
+        }
+      } catch (error) {
+        if (requestId !== suggestionRequest) return;
+        const message = "Não foi possível gerar sugestão com IA: " + error.message;
+        setAnswerMessage(message);
+        setStatus(message, "error");
+        troubleshooting.textContent = message;
+        troubleshooting.hidden = false;
+      }
+    }
+
+    function renderTranscript() {
+      const current = (finalTranscript + " " + partialTranscript).trim();
+      if (!current) return;
+      setText(transcriptElement, current, false);
+      renderPronunciationWords(current);
+    }
+
+    function appendRecognizedFinal(text) {
+      const phrase = text.trim();
+      if (!phrase) return;
+      finalTranscript = (finalTranscript + " " + phrase).trim();
+      partialTranscript = "";
+      lastRecognizedFinal = phrase;
+      renderTranscript();
+      void suggestAnswer(phrase);
+      queueTranslation(phrase);
+    }
+
+    function renderRecognition(event) {
+      const completed = [];
+      const interim = [];
+      for (let index = event.resultIndex; index < event.results.length; index += 1) {
+        const phrase = event.results[index][0].transcript;
+        if (event.results[index].isFinal) completed.push(phrase);
+        else interim.push(phrase);
+      }
+      partialTranscript = interim.join(" ");
+      renderTranscript();
+      if (completed.length) appendRecognizedFinal(completed.join(" "));
+    }
+
+    function downsampleAudio(input, inputRate) {
+      if (inputRate === 16_000) return Float32Array.from(input);
+      const ratio = inputRate / 16_000;
+      const output = new Float32Array(Math.floor(input.length / ratio));
+      for (let index = 0; index < output.length; index += 1) {
+        const start = Math.floor(index * ratio);
+        const end = Math.min(input.length, Math.floor((index + 1) * ratio));
+        let total = 0;
+        for (let sample = start; sample < end; sample += 1) total += input[sample];
+        output[index] = total / Math.max(1, end - start);
+      }
+      return output;
+    }
+
+    function sendLocalAudio(samples) {
+      if (!localSessionId || samples.length === 0) return;
+      const bytes = new ArrayBuffer(samples.length * 2);
+      const view = new DataView(bytes);
+      for (let index = 0; index < samples.length; index += 1) {
+        const sample = Math.max(-1, Math.min(1, samples[index]));
+        view.setInt16(index * 2, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
+      }
+
+      const sessionId = localSessionId;
+      localAudioQueue = localAudioQueue.then(async () => {
+        const response = await fetch("/api/speech/chunk?sessionId=" + encodeURIComponent(sessionId), {
+          method: "POST",
+          headers: { "Content-Type": "application/octet-stream" },
+          body: bytes
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Falha no reconhecimento offline.");
+        if (result.final) appendRecognizedFinal(result.text);
+        else {
+          partialTranscript = result.text || "";
+          renderTranscript();
+        }
+      }).catch((error) => {
+        setStatus("Falha no reconhecimento offline: " + error.message, "error");
+        window.setTimeout(stopListening, 0);
+      });
+    }
+
+    async function releaseLocalAudio() {
+      if (localAudioProcessor) {
+        localAudioProcessor.disconnect();
+        localAudioProcessor.onaudioprocess = null;
+        localAudioProcessor = null;
+      }
+      if (localAudioSource) {
+        localAudioSource.disconnect();
+        localAudioSource = null;
+      }
+      if (localSilentGain) {
+        localSilentGain.disconnect();
+        localSilentGain = null;
+      }
+      if (localStream) {
+        for (const track of localStream.getTracks()) track.stop();
+        localStream = null;
+      }
+      if (localAudioContext) {
+        await localAudioContext.close();
+        localAudioContext = null;
+      }
+    }
+
+    async function startOfflineListening() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.AudioContext) {
+        throw new Error("Este navegador não permite captura de áudio local. Use uma versão recente do Chrome.");
+      }
+      if (!["en-US", "pt-BR"].includes(speakerLanguage.value)) {
+        throw new Error("O reconhecimento offline incluído suporta inglês (EUA) e português (Brasil).");
+      }
+
+      localStream = await navigator.mediaDevices.getUserMedia({
+        audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+      });
+      const sessionId = crypto.randomUUID
+        ? crypto.randomUUID()
+        : Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
+      const response = await fetch("/api/speech/start", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sessionId, language: speakerLanguage.value.slice(0, 2) })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Não foi possível iniciar o reconhecimento local.");
+      localSessionId = result.sessionId;
+
+      try {
+        localAudioContext = new AudioContext({ sampleRate: 16_000 });
+      } catch {
+        localAudioContext = new AudioContext();
+      }
+      if (localAudioContext.state === "suspended") await localAudioContext.resume();
+      localAudioSource = localAudioContext.createMediaStreamSource(localStream);
+      localAudioProcessor = localAudioContext.createScriptProcessor(4096, 1, 1);
+      localSilentGain = localAudioContext.createGain();
+      localSilentGain.gain.value = 0;
+      localPcmPending = [];
+      localAudioQueue = Promise.resolve();
+      localAudioProcessor.onaudioprocess = (event) => {
+        if (!listening) return;
+        const samples = downsampleAudio(event.inputBuffer.getChannelData(0), localAudioContext.sampleRate);
+        for (const sample of samples) localPcmPending.push(sample);
+        while (localPcmPending.length >= 3_200) {
+          sendLocalAudio(localPcmPending.splice(0, 3_200));
+        }
+      };
+      localAudioSource.connect(localAudioProcessor);
+      localAudioProcessor.connect(localSilentGain);
+      localSilentGain.connect(localAudioContext.destination);
+      listening = true;
+      activeMode = "offline";
+      micButton.setAttribute("aria-pressed", "true");
+      buttonLabel.textContent = "Parar conversa";
+      setStatus("Ouvindo no dispositivo (offline)", "listening");
+    }
+
+    async function stopOfflineListening() {
+      const sessionId = localSessionId;
+      listening = false;
+      activeMode = "";
+      micButton.setAttribute("aria-pressed", "false");
+      buttonLabel.textContent = "Iniciar conversa";
+      if (localPcmPending.length) sendLocalAudio(localPcmPending.splice(0));
+      await localAudioQueue;
+
+      if (sessionId) {
+        try {
+          const response = await fetch("/api/speech/stop", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ sessionId })
+          });
+          const result = await response.json();
+          if (response.ok && result.text) appendRecognizedFinal(result.text);
+        } catch (error) {
+          setStatus("Não foi possível encerrar o reconhecimento local: " + error.message, "error");
+        }
+      }
+      localSessionId = "";
+      localPcmPending = [];
+      await releaseLocalAudio();
+      if (status.dataset.state === "listening") setStatus("Captura encerrada", "idle");
+    }
+
+    function startOnlineListening() {
+      if (!Recognition) throw new Error("Reconhecimento online não suportado. Atualize o Chrome ou use o modo offline.");
+      recognition = new Recognition();
+      recognition.lang = speakerLanguage.value;
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      recognition.onresult = renderRecognition;
+      recognition.onerror = (event) => {
+        const messages = {
+          "not-allowed": "Permissão para usar o microfone negada.",
+          "no-speech": "Nenhuma fala detectada. Tente novamente.",
+          "audio-capture": "Não foi possível acessar um microfone.",
+          "network": "O serviço online de reconhecimento de voz não conseguiu se conectar."
+        };
+        const message = messages[event.error] || "Erro no reconhecimento: " + event.error;
+        setStatus(message, "error");
+        const help = document.querySelector("#troubleshooting");
+        if (event.error === "network") {
+          help.textContent = "O modo online depende do serviço de reconhecimento do navegador. Confira a internet ou selecione Offline após instalar os modelos.";
+          help.hidden = false;
+        } else if (event.error === "not-allowed") {
+          help.textContent = "Permita o acesso ao microfone nas configurações do navegador.";
+          help.hidden = false;
+        }
+      };
+      recognition.onend = () => {
+        listening = false;
+        activeMode = "";
+        micButton.setAttribute("aria-pressed", "false");
+        buttonLabel.textContent = "Iniciar conversa";
+        if (status.dataset.state === "listening") setStatus("Captura encerrada", "idle");
+      };
+      recognition.start();
+      listening = true;
+      activeMode = "online";
+      micButton.setAttribute("aria-pressed", "true");
+      buttonLabel.textContent = "Parar conversa";
+      setStatus("Ouvindo… (online)", "listening");
+    }
+
+    async function startListening() {
+      if (starting || listening) return;
+      starting = true;
+      micButton.disabled = true;
+      document.querySelector("#troubleshooting").hidden = true;
+      translationRequest += 1;
+      suggestionRequest += 1;
+      translationQueue = Promise.resolve();
+      finalTranscript = "";
+      partialTranscript = "";
+      translatedTranscript = "";
+      lastRecognizedFinal = "";
+      localAudioQueue = Promise.resolve();
+      setText(transcriptElement, "Aguardando fala…", true);
+      setText(translationElement, "Aguardando fala…", true);
+      setAnswerMessage("Aguardando fala…");
+      renderPronunciationWords("");
+
+      try {
+        if (translationMode.value === "offline") {
+          setStatus("Preparando reconhecimento local…", "idle");
+          await startOfflineListening();
+        } else {
+          startOnlineListening();
+        }
+      } catch (error) {
+        if (localSessionId) await stopOfflineListening();
+        else await releaseLocalAudio();
+        setStatus("Não foi possível iniciar: " + error.message, "error");
+        const help = document.querySelector("#troubleshooting");
+        help.textContent = error.message;
+        help.hidden = false;
+      } finally {
+        starting = false;
+        micButton.disabled = false;
+      }
+    }
+
+    function stopListening() {
+      if (activeMode === "offline") {
+        void stopOfflineListening();
+      } else if (recognition && listening) {
+        recognition.stop();
+      }
+    }
+
+    micButton.addEventListener("click", () => {
+      if (listening) stopListening();
+      else startListening();
+    });
+
+    responseTab.addEventListener("click", () => selectAnswerTab(responseTab));
+    pronunciationTab.addEventListener("click", () => selectAnswerTab(pronunciationTab));
+    document.querySelector(".answer-tabs").addEventListener("keydown", (event) => {
+      if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+        event.preventDefault();
+        selectAnswerTab(event.key === "ArrowRight" ? pronunciationTab : responseTab);
+      }
+    });
+
+    speakerLanguage.addEventListener("change", () => {
+      translationRequest += 1;
+      translationQueue = Promise.resolve();
+      if (listening) stopListening();
+      updateLanguageLabels();
+    });
+
+    listenerLanguage.addEventListener("change", () => {
+      translationRequest += 1;
+      translationQueue = Promise.resolve();
+      updateLanguageLabels();
+      translatedTranscript = "";
+      if (lastRecognizedFinal) {
+        setText(translationElement, "Traduzindo…", true);
+        queueTranslation(lastRecognizedFinal);
+      }
+    });
+
+    translationMode.addEventListener("change", () => {
+      translationRequest += 1;
+      translationQueue = Promise.resolve();
+      if (listening) stopListening();
+      updateModeNote();
+      if (!translatedTranscript) {
+        setText(translationElement, "A tradução aparecerá aqui assim que a fala for reconhecida.", true);
+      }
+    });
+
+    speakAnswerButton.addEventListener("click", () => {
+      const englishVoice = speakerLanguage.value.startsWith("en") ? speakerLanguage.value : "en-US";
+      speakText(answerEnglish.textContent, englishVoice, 1);
+    });
+
+    speakPhraseButton.addEventListener("click", () => {
+      speakText(finalTranscript.trim(), speakerLanguage.value, 0.8);
+    });
+
+    updateLanguageLabels();
+    updateModeNote();
+    if (window.location.protocol === "file:") {
+      showLocalServerLink("O VoxBridge foi aberto como arquivo local. Para conectar ao servidor, abra:");
+    } else {
+      void checkSuggestionService();
+    }
+  </script>
+</body>
+</html>

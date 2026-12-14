@@ -1,0 +1,57 @@
+name: Build VoxBridge
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows
+            runner: windows-latest
+            executable: dist/VoxBridge-windows-*.exe
+          - platform: macos
+            runner: macos-14
+            executable: dist/VoxBridge-darwin-*
+          - platform: linux
+            runner: ubuntu-latest
+            executable: dist/VoxBridge-linux-*
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install build dependencies
+        run: python -m pip install -r requirements-build.txt
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
+      - name: Build one-file app
+        run: python build.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VoxBridge-${{ matrix.platform }}
+          path: ${{ matrix.executable }}
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-files
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: release-files/**/*
