@@ -21,7 +21,7 @@ jobs:
             runner: windows-latest
             executable: dist/VoxBridge-windows-*.exe
           - platform: macos
-            runner: macos-14
+            runner: macos-15
             executable: dist/VoxBridge-darwin-*
           - platform: linux
             runner: ubuntu-latest
