@@ -28,6 +28,8 @@ def main():
             "--add-data",
             str(ROOT / "index.html") + data_separator + ".",
             "--add-data",
+            str(ROOT / "glossary.json") + data_separator + ".",
+            "--add-data",
             str(ROOT / "models") + data_separator + "models",
             "--add-data",
             str(ROOT / "assets") + data_separator + "assets",

@@ -5,6 +5,8 @@ import sys
 import threading
 import uuid
 import webbrowser
+
+from glossary import load_glossary, protect_terms, restore_terms
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -34,6 +36,7 @@ VOSK_MODELS = {
     "en": MODEL_DIR / "vosk-model-small-en-us-0.15",
     "pt": MODEL_DIR / "vosk-model-small-pt-0.3",
 }
+GLOSSARY = load_glossary(APP_ROOT / "glossary.json")
 OFFLINE_TRANSLATION_MARKERS = {
     ("en", "pt"): MODEL_DIR / "argos-en-pt.ready",
     ("pt", "en"): MODEL_DIR / "argos-pt-en.ready",
@@ -206,6 +209,7 @@ def _offline_status():
     ]
     status = {
         "onlineTranslation": True,
+        "defaultMode": "offline",
         "offlineTranslationPairs": translation_pairs,
         "offlineSpeechLanguages": speech_languages,
     }
@@ -228,8 +232,8 @@ class VoxBridgeHandler(BaseHTTPRequestHandler):
         if path == "/api/status":
             self.send_json(200, _offline_status())
             return
-        if path == "/assets/Logo.png":
-            file_path = APP_ROOT / "assets" / "Logo.png"
+        if path in {"/assets/Logo.png", "/assets/logo.png"}:
+            file_path = APP_ROOT / "assets" / Path(path).name
             content_type = "image/png"
         elif path in {"/", "/index.html"}:
             file_path = APP_ROOT / "index.html"
@@ -238,7 +242,7 @@ class VoxBridgeHandler(BaseHTTPRequestHandler):
             self.send_error(404)
             return
 
-        if path == "/assets/Logo.png" and not file_path.is_file():
+        if path in {"/assets/Logo.png", "/assets/logo.png"} and not file_path.is_file():
             self.send_error(404)
             return
         try:
@@ -328,7 +332,7 @@ class VoxBridgeHandler(BaseHTTPRequestHandler):
         text = payload.get("text")
         source = payload.get("source")
         target = payload.get("target")
-        mode = payload.get("mode", "online")
+        mode = payload.get("mode", "offline")
 
         if not isinstance(text, str) or not text.strip():
             self.send_json(400, {"error": "Text must not be empty."})
@@ -346,11 +350,12 @@ class VoxBridgeHandler(BaseHTTPRequestHandler):
             self.send_json(200, {"translation": text})
             return
 
+        text, glossary_replacements = protect_terms(text, source, target, GLOSSARY)
         if mode == "offline":
             if len(text) > MAX_OFFLINE_TEXT_LENGTH:
                 self.send_json(413, {"error": "Offline text must contain at most 4000 characters."})
                 return
-            self._translate_offline(text, source, target)
+            self._translate_offline(text, source, target, glossary_replacements)
             return
 
         try:
@@ -364,9 +369,9 @@ class VoxBridgeHandler(BaseHTTPRequestHandler):
                 {"error": "The free online service accepts up to 500 UTF-8 bytes per segment."},
             )
             return
-        self._translate_online(text, source, target)
+        self._translate_online(text, source, target, glossary_replacements)
 
-    def _translate_online(self, text, source, target):
+    def _translate_online(self, text, source, target, glossary_replacements=None):
         query = urlencode({
             "q": text,
             "langpair": source + "|" + target,
@@ -413,9 +418,9 @@ class VoxBridgeHandler(BaseHTTPRequestHandler):
         if not isinstance(translated_text, str):
             self.send_json(502, {"error": "MyMemory returned an invalid translation."})
             return
-        self.send_json(200, {"translation": html.unescape(translated_text)})
+        self.send_json(200, {"translation": restore_terms(html.unescape(translated_text), glossary_replacements or {})})
 
-    def _translate_offline(self, text, source, target):
+    def _translate_offline(self, text, source, target, glossary_replacements=None):
         try:
             import argostranslate.translate as argos_translate
         except ImportError:
@@ -448,7 +453,7 @@ class VoxBridgeHandler(BaseHTTPRequestHandler):
                 {"error": "This offline language pair is not installed. The included models support English and Portuguese."},
             )
             return
-        self.send_json(200, {"translation": translation.translate(text)})
+        self.send_json(200, {"translation": restore_terms(translation.translate(text), glossary_replacements or {})})
 
     def _handle_speech_start(self, payload):
         session_id = payload.get("sessionId")

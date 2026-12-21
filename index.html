@@ -147,10 +147,10 @@
       <div class="field mode-field">
         <label for="translation-mode">Modo de funcionamento</label>
         <select id="translation-mode">
-          <option value="online" selected>Online gratuito · MyMemory</option>
-          <option value="offline">Offline · processamento local</option>
+          <option value="offline" selected>Offline · processamento local (padrão)</option>
+          <option value="online">Online gratuito · MyMemory (envia texto a serviço externo)</option>
         </select>
-        <p class="field-note" id="mode-note">Online: exige internet; limite anônimo de 5.000 caracteres por dia. O texto enviado pode ser retido pelo serviço. Offline: baixe os modelos uma vez em setup_offline.ps1; depois, voz e tradução funcionam sem internet em inglês e português.</p>
+        <p class="field-note" id="mode-note">Offline (padrão): áudio, reconhecimento e tradução rodam no computador. Baixe os modelos uma vez com setup_offline.ps1; o modo offline incluído suporta inglês e português. O modo online só é usado se você selecionar: ele envia áudio ao serviço de reconhecimento do navegador e texto ao MyMemory, que pode reter os trechos.</p>
       </div>
     </section>
 
