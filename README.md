@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/logo.png" alt="VoxBridge" width="220">
+  <img src="assets/logo.svg" alt="VoxBridge" width="220">
 </p>
 
 # VoxBridge
